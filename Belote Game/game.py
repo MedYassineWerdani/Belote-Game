@@ -91,11 +91,11 @@ def play_card(game_state: GameState, card) -> None:
 
 
 
-def end_trick_if_complete(game_state: GameState) -> None:
+def end_trick_if_complete(game_state: GameState):
     trick = game_state.current_trick
 
     if not trick.is_complete():
-        return
+        return None
 
     winner = determine_trick_winner(trick, game_state.atout)
     trick.winner = winner
@@ -104,6 +104,9 @@ def end_trick_if_complete(game_state: GameState) -> None:
     # Winner starts next trick
     game_state.turn_index = game_state.players.index(winner)
     game_state.current_trick = None
+
+    return trick
+
 
 
 def prepare_next_round(game_state: GameState) -> None:
@@ -123,9 +126,35 @@ def end_round(game_state: GameState) -> None:
     game_state.phase = Phase.SCORING
     game_state.dealer_index = (game_state.dealer_index + 1) % 4
 
+
+def score_round(game_state: GameState) -> None:
+    round_points = {Team.TEAM1: 0, Team.TEAM2: 0}
+
+    for trick in game_state.current_round.tricks:
+        round_points[trick.winner.team] += trick.points
+
+    # Dix de der
+    last_trick = game_state.current_round.tricks[-1]
+    round_points[last_trick.winner.team] += DIX_DE_DER
+
+    # Belote
+    for player in game_state.players:
+        if player.belote_announced:
+            round_points[player.team] += 20
+
+    # Apply to total score
+    for team in round_points:
+        game_state.scores[team] += round_points[team]
+
+    print("\nRound scores:", round_points)
+    print("Total scores:", game_state.scores)
+
+
     
 def clear_screen():
     os.system("cls" if os.name == "nt" else "clear")
+
+
 
 
 
@@ -144,7 +173,10 @@ def game_loop() -> None:
             trick = game_state.current_trick
 
             clear_screen()
+            print(f"Player {game_state.turn_index + 1} ({player.team.name})")
+            print(f"Atout: {game_state.atout.name}")
             print("Current trick:", [t.card for t in trick.throws])
+
 
             card = choose_card(player)
 
@@ -156,7 +188,16 @@ def game_loop() -> None:
             play_card(game_state, card)
 
             if trick.is_complete():
-                end_trick_if_complete(game_state)
+                completed_trick = end_trick_if_complete(game_state)
+
+                clear_screen()
+                print("Trick completed!")
+                print("Cards played:", [t.card for t in completed_trick.throws])
+                print("Winner:", completed_trick.winner.team)
+                print("Points:", completed_trick.points)
+
+                input("\nPress Enter to continue...")
+
 
             if game_state.current_round.is_complete():
                 score_round(game_state)
